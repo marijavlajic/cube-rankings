@@ -51,6 +51,15 @@ a{color:var(--acc);text-decoration:none}a:hover{text-decoration:underline}
 .bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
 footer{max-width:960px;margin:0 auto;padding:0 16px 40px;color:var(--mute);font-size:.82rem}
 @media(max-width:560px){th:nth-child(4),td:nth-child(4){display:none}}
+.combo{position:relative}
+.cbox{position:relative}.cbox input{padding-right:44px}
+#regionBtn{position:absolute;right:2px;top:2px;bottom:2px;width:40px;border:0;background:transparent;color:var(--mute);cursor:pointer;font-size:1rem;border-radius:8px}
+#regionBtn:hover{background:var(--accsoft);color:var(--acc)}
+#regionMenu{position:absolute;left:0;right:0;top:100%;margin:4px 0 0;padding:4px;list-style:none;background:var(--card);border:1px solid var(--line);border-radius:10px;max-height:280px;overflow:auto;z-index:20;box-shadow:0 8px 24px rgba(0,0,0,.18)}
+#regionMenu li{padding:9px 10px;border-radius:8px;cursor:pointer}
+#regionMenu li.active,#regionMenu li:hover{background:var(--accsoft)}
+#regionMenu li.cur{font-weight:700}
+#regionMenu li.none{color:var(--mute);cursor:default}
 </style>
 
 <header>
@@ -61,7 +70,7 @@ footer{max-width:960px;margin:0 auto;padding:0 16px 40px;color:var(--mute);font-
 <main>
   <section class="card" id="ctl" hidden>
     <div class="controls">
-      <div><label for="regionIn">Region (type to search)</label><input id="regionIn" list="regionList" autocomplete="off" spellcheck="false" placeholder="e.g. Malaysia"><datalist id="regionList"></datalist></div>
+      <div class="combo"><label for="regionIn">Region (type to search)</label><div class="cbox"><input id="regionIn" role="combobox" aria-expanded="false" aria-controls="regionMenu" aria-autocomplete="both" autocomplete="off" spellcheck="false" placeholder="e.g. Malaysia"><button type="button" id="regionBtn" aria-label="Show all regions" tabindex="-1">▾</button></div><ul id="regionMenu" role="listbox" hidden></ul></div>
       <div><label for="event">Event</label><select id="event"></select></div>
       <div><label>Result type</label>
         <div class="seg" role="group" aria-label="Result type">
@@ -188,10 +197,22 @@ function buildRegions(){
   const cs=[];used.forEach(i=>{const c=M.countries[i];if(c&&c.iso&&c.iso[0]!=='X')cs.push(c)});
   cs.sort((a,b)=>a.name.localeCompare(b.name));
   cs.forEach(c=>{if(c.iso!=='DE')S.regions.push({key:'c:'+c.iso,label:c.name})});
-  $('regionList').innerHTML=S.regions.map(r=>'<option value="'+esc(r.label)+'">').join('');
+  closeMenu();
 }
 function regionLabel(){const r=S.regions.find(x=>x.key===S.region);return r?r.label:''}
 function norm(s){return s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase()}
+function matchRegion(v){v=norm(v);return S.regions.find(r=>norm(r.label)===v)}
+function filterRegions(v){v=norm(v);if(!v)return S.regions;const a=S.regions.filter(r=>norm(r.label).startsWith(v));const b=S.regions.filter(r=>{const l=norm(r.label);return !l.startsWith(v)&&l.includes(v)});return a.concat(b)}
+let menuItems=[],menuActive=-1;
+function openMenu(list){
+  const m=$('regionMenu');menuItems=list;menuActive=-1;
+  m.innerHTML=list.map((r,i)=>`<li role="option" data-i="${i}"${r.key===S.region?' class="cur"':''}>${esc(r.label)}</li>`).join('')||'<li class="none">No match</li>';
+  m.hidden=false;$('regionIn').setAttribute('aria-expanded','true');
+}
+function closeMenu(){$('regionMenu').hidden=true;$('regionIn').setAttribute('aria-expanded','false');menuActive=-1}
+function setActive(i){const lis=$('regionMenu').children;if(menuActive>=0&&lis[menuActive])lis[menuActive].classList.remove('active');menuActive=i;if(i>=0&&lis[i]){lis[i].classList.add('active');lis[i].scrollIntoView({block:'nearest'})}}
+function chooseRegion(r){closeMenu();const el=$('regionIn');el.value=r.label;if(r.key!==S.region){S.region=r.key;onChange()}if(document.activeElement===el)el.blur()}
+function commitRegion(){const m=matchRegion($('regionIn').value);if(m)chooseRegion(m);else{$('regionIn').value=regionLabel();closeMenu()}}
 function regionPred(){
   const M=S.meta,r=S.region;
   if(r==='w')return null;
@@ -262,7 +283,7 @@ function renderRank(){
   out.innerHTML=h;
 }
 
-function fmtPct(p){return p<10?p.toFixed(1):String(Math.round(p))}
+function fmtPct(p){return p<0.1?p.toFixed(2):p<10?p.toFixed(1):String(Math.round(p))}
 function renderTime(){
   const L=S.sel,V=S.view,out=$('timeOut'),fmt=S.meta.events.find(e=>e.id===S.event).fmt;
   $('timeLbl').textContent=fmt==='number'?(S.type==='a'?'Your average (moves)':'Your result (moves)'):'Your '+typeName()+' (seconds or m:ss.cc)';
@@ -350,11 +371,38 @@ async function init(){
     $('event').innerHTML=S.meta.events.map(e=>`<option value="${e.id}">${e.name}</option>`).join('');
     buildRegions();readHash();syncControls();
     $('ctl').hidden=false;
-    const ri=$('regionIn');
-    ri.onfocus=()=>{try{ri.select()}catch(e){}};
-    ri.oninput=()=>{const v=norm(ri.value),m=S.regions.find(r=>norm(r.label)===v);if(m&&m.key!==S.region){S.region=m.key;onChange();}};
-    ri.onchange=()=>{const v=norm(ri.value),m=S.regions.find(r=>norm(r.label)===v);if(!m)ri.value=regionLabel()};
-    ri.onkeydown=e=>{if(e.key==='Enter')ri.blur()};
+    const ri=$('regionIn'),rb=$('regionBtn'),rm=$('regionMenu');
+    let focusSel=false;
+    ri.onfocus=()=>{focusSel=true;try{ri.select()}catch(e){}};
+    ri.onmouseup=e=>{if(focusSel){e.preventDefault();focusSel=false}};
+    ri.oninput=e=>{
+      focusSel=false;
+      const typed=ri.value,t=norm(typed),list=filterRegions(typed);
+      let hit=null;
+      if(t&&!/^delete/.test(e.inputType||'')&&ri.selectionStart===typed.length){
+        hit=S.regions.find(r=>norm(r.label).startsWith(t))||null;
+        if(hit&&hit.label.length>typed.length){ri.value=hit.label;ri.setSelectionRange(typed.length,hit.label.length)}
+      }
+      openMenu(list);
+      if(hit)setActive(list.indexOf(hit));
+      const m=matchRegion(typed);if(m&&m.key!==S.region){S.region=m.key;onChange()}
+    };
+    ri.onkeydown=e=>{
+      if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+        e.preventDefault();
+        if(rm.hidden){openMenu(S.regions);setActive(Math.max(0,S.regions.findIndex(r=>r.key===S.region)))}
+        else{const n=menuItems.length;if(n)setActive(e.key==='ArrowDown'?Math.min(menuActive+1,n-1):Math.max(menuActive-1,0))}
+      }else if(e.key==='Enter'){
+        e.preventDefault();
+        if(!rm.hidden&&menuActive>=0&&menuItems[menuActive])chooseRegion(menuItems[menuActive]);else commitRegion();
+        ri.blur();
+      }else if(e.key==='Escape'){closeMenu();ri.value=regionLabel()}
+    };
+    ri.onblur=commitRegion;
+    rm.onmousedown=e=>e.preventDefault();
+    rm.onclick=e=>{const li=e.target.closest('li[data-i]');if(li)chooseRegion(menuItems[+li.dataset.i])};
+    rb.onmousedown=e=>e.preventDefault();
+    rb.onclick=()=>{if(!rm.hidden){closeMenu();return}ri.focus();openMenu(S.regions);setActive(Math.max(0,S.regions.findIndex(r=>r.key===S.region)))};
     $('event').onchange=e=>{S.event=e.target.value;onChange()};
     $('tS').onclick=()=>{S.type='s';onChange()};
     $('tA').onclick=()=>{S.type='a';onChange()};
