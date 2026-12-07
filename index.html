@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cube Rankings Explorer</title>
+<style>
+:root{--bg:#f6f7fb;--card:#fff;--ink:#16181d;--mute:#5b6270;--line:#e3e6ee;--acc:#2a5bd7;--accsoft:#e6edff;--gold:#c99700;--ok:#1a7f4b}
+@media(prefers-color-scheme:dark){:root{--bg:#12141a;--card:#1b1e27;--ink:#eceef3;--mute:#9aa2b2;--line:#2b303c;--acc:#7da2ff;--accsoft:#232b44;--gold:#e6b422;--ok:#4cc38a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{padding:22px 16px 8px;max-width:960px;margin:0 auto}
+h1{margin:0;font-size:1.6rem;letter-spacing:-.01em}
+.sub{color:var(--mute);margin:4px 0 0}
+main{max-width:960px;margin:0 auto;padding:8px 16px 40px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:12px 0}
+.controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+label{display:block;font-size:.8rem;color:var(--mute);margin-bottom:4px;font-weight:600}
+select,input{width:100%;font:inherit;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-height:44px}
+select:focus,input:focus,button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{flex:1;font:inherit;padding:10px;border:0;background:var(--bg);color:var(--ink);cursor:pointer;min-height:44px}
+.seg button[aria-pressed=true]{background:var(--acc);color:#fff;font-weight:600}
+.tabs{display:flex;gap:8px;margin:14px 0 0;flex-wrap:wrap}
+.tabs button{font:inherit;padding:10px 16px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;min-height:44px}
+.tabs button[aria-selected=true]{background:var(--accsoft);border-color:var(--acc);color:var(--acc);font-weight:700}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line)}
+th{font-size:.78rem;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
+td.r{width:64px;font-variant-numeric:tabular-nums;font-weight:700}
+td.t{font-variant-numeric:tabular-nums;font-weight:700;white-space:nowrap}
+tr.hl td{background:var(--accsoft)}
+a{color:var(--acc);text-decoration:none}a:hover{text-decoration:underline}
+.pager{display:flex;gap:8px;align-items:center;justify-content:space-between;margin-top:12px;flex-wrap:wrap}
+.pager button,.go{font:inherit;padding:10px 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;min-height:44px}
+.pager button:disabled{opacity:.4;cursor:default}
+.go{background:var(--acc);color:#fff;border-color:var(--acc);font-weight:600}
+.row{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}
+.row>div{flex:1;min-width:160px}
+.big{font-size:2rem;font-weight:800;font-variant-numeric:tabular-nums}
+.note{color:var(--mute);font-size:.88rem}
+.muted{color:var(--mute)}
+.medal1{color:var(--gold)}
+#status{padding:30px;text-align:center;color:var(--mute)}
+.bar{height:6px;border-radius:3px;background:var(--line);overflow:hidden;max-width:320px;margin:10px auto 0}
+.bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
+footer{max-width:960px;margin:0 auto;padding:0 16px 40px;color:var(--mute);font-size:.82rem}
+@media(max-width:560px){th:nth-child(4),td:nth-child(4){display:none}}
+</style>
+
+<header>
+  <h1>🧩 Cube Rankings Explorer</h1>
+  <p class="sub">Pick a place and an event. See who is fastest, or find out what a rank or a time is worth.</p>
+</header>
+
+<main>
+  <section class="card" id="ctl" hidden>
+    <div class="controls">
+      <div><label for="regionIn">Region (type to search)</label><input id="regionIn" list="regionList" autocomplete="off" spellcheck="false" placeholder="e.g. Malaysia"><datalist id="regionList"></datalist></div>
+      <div><label for="event">Event</label><select id="event"></select></div>
+      <div><label>Result type</label>
+        <div class="seg" role="group" aria-label="Result type">
+          <button id="tS" aria-pressed="true">Single</button><button id="tA" aria-pressed="false">Average</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div id="status">Loading rankings… <div class="bar"><i id="barfill"></i></div></div>
+
+  <div id="app" hidden>
+    <div class="tabs" role="tablist">
+      <button role="tab" id="tabList" aria-selected="true">Ranking list</button>
+      <button role="tab" id="tabRank" aria-selected="false">What is rank …?</button>
+      <button role="tab" id="tabTime" aria-selected="false">Compare a time or WCA ID</button>
+    </div>
+
+    <section class="card" id="viewList">
+      <div class="row" style="margin-bottom:10px">
+        <div><label for="q">Find a name</label><input id="q" type="search" placeholder="e.g. Max" autocomplete="off"></div>
+        <div><label for="gotoRank">Jump to rank</label><div style="display:flex;gap:8px"><input id="gotoRank" type="number" min="1" inputmode="numeric" placeholder="e.g. 700"><button class="go" id="gotoBtn">Go</button></div></div>
+      </div>
+      <div id="listInfo" class="note"></div>
+      <table><thead><tr><th>#</th><th>Name</th><th id="thRes">Result</th><th>Country</th></tr></thead><tbody id="rows"></tbody></table>
+      <div class="pager"><button id="prev">← Previous</button><span id="pageInfo" class="note"></span><button id="next">Next →</button></div>
+    </section>
+
+    <section class="card" id="viewRank" hidden>
+      <div class="row">
+        <div><label for="rankIn">Rank</label><input id="rankIn" type="number" min="1" inputmode="numeric" value="700"></div>
+        <button class="go" id="rankGo">Show result</button>
+      </div>
+      <div id="rankOut" style="margin-top:14px"></div>
+    </section>
+
+    <section class="card" id="viewTime" hidden>
+      <div class="row">
+        <div><label for="timeIn" id="timeLbl">Your result</label><input id="timeIn" type="text" inputmode="decimal" placeholder="e.g. 12.34 or 1:05.20" autocomplete="off"></div>
+        <button class="go" id="timeGo">Find rank</button>
+      </div>
+      <div id="timeOut" style="margin-top:14px"></div>
+      <hr style="border:0;border-top:1px solid var(--line);margin:18px 0">
+      <div class="row">
+        <div><label for="wcaIn">Or compare a cuber by WCA ID</label><input id="wcaIn" type="text" placeholder="e.g. 2012PARK03" autocomplete="off" spellcheck="false" maxlength="10"></div>
+        <button class="go" id="idGo">Compare</button>
+      </div>
+      <div id="idOut" style="margin-top:14px"></div>
+    </section>
+  </div>
+</main>
+
+<footer id="foot">
+  This information is based on competition results owned and maintained by the World Cube Association, published at <a href="https://worldcubeassociation.org/results" rel="noopener">worldcubeassociation.org/results</a> as of <span id="expDate">…</span>.
+  Ranks are recomputed from the results: equal results share a rank.
+</footer>
+
+<script>
+(function(){
+"use strict";
+const $=id=>document.getElementById(id);
+const S={idTok:0,hl:-1,meta:null,P:null,type:'s',event:'333',region:'c:DE',list:null,view:null,sel:null,page:0,q:'',cache:{},listCache:{}};
+const PAGE=50;
+
+function b64(s){const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u}
+async function gunzip(u8){
+  const st=new Blob([u8]).stream().pipeThrough(new DecompressionStream('gzip'));
+  return new Uint8Array(await new Response(st).arrayBuffer());
+}
+async function getJSON(url){const r=await fetch(url);if(!r.ok)throw new Error(url+' '+r.status);return r.json()}
+
+async function loadPersons(){
+  const j=await getJSON('persons.json');
+  const txt=new TextDecoder().decode(await gunzip(b64(j.b)));
+  return JSON.parse(txt);
+}
+async function loadList(ev,t){
+  const key=ev+'_'+t;
+  if(S.listCache[key])return S.listCache[key];
+  let j;
+  try{j=await getJSON('r_'+key+'.json')}catch(e){return S.listCache[key]={persons:new Uint32Array(0),res:new Uint32Array(0)}}
+  const u=await gunzip(b64(j.b));
+  let p=0;
+  function rv(){let x=0,m=1,b;do{b=u[p++];x+=(b&127)*m;m*=128}while(b&128);return x}
+  const n=rv(),persons=new Uint32Array(n),res=new Float64Array(n);
+  for(let i=0;i<n;i++)persons[i]=rv();
+  let prev=0;for(let i=0;i<n;i++){prev+=rv();res[i]=prev}
+  return S.listCache[key]={persons,res};
+}
+
+/* formatting */
+function fmtTime(cs){
+  const h=Math.floor(cs/360000),m=Math.floor(cs/6000)%60,s=Math.floor(cs/100)%60,c=cs%100;
+  const cc=String(c).padStart(2,'0');
+  if(h>0)return h+':'+String(m).padStart(2,'0')+':'+String(s).padStart(2,'0')+'.'+cc;
+  if(m>0)return m+':'+String(s).padStart(2,'0')+'.'+cc;
+  return s+'.'+cc;
+}
+function fmtSecs(t){const h=Math.floor(t/3600),m=Math.floor(t/60)%60,s=t%60;
+  return h>0?h+':'+String(m).padStart(2,'0')+':'+String(s).padStart(2,'0'):m+':'+String(s).padStart(2,'0')}
+function fmtRes(v,ev,t){
+  const f=S.meta.events.find(e=>e.id===ev).fmt;
+  if(f==='time')return fmtTime(v);
+  if(f==='number')return t==='a'?(v/100).toFixed(2):String(v);
+  const DD=Math.floor(v/1e7),T=Math.floor(v/100)%100000,MM=v%100;
+  const solved=(99-DD)+MM,att=solved+MM;
+  return solved+'/'+att+' in '+fmtSecs(T);
+}
+function parseInput(str,ev,t){
+  const f=S.meta.events.find(e=>e.id===ev).fmt;
+  str=str.trim().replace(',','.');
+  if(!str)return null;
+  if(f==='number'){const x=parseFloat(str);if(!isFinite(x)||x<=0)return null;return t==='a'?Math.round(x*100):Math.round(x)}
+  const parts=str.split(':');if(parts.length>3||parts.some(p=>p===''||isNaN(Number(p))))return null;
+  let secs=0;for(const p of parts)secs=secs*60+Number(p);
+  if(secs<=0)return null;return Math.round(secs*100);
+}
+function flag(iso){if(!/^[A-Z]{2}$/.test(iso)||iso[0]==='X')return '';return String.fromCodePoint(...[...iso].map(c=>0x1F1A5+c.charCodeAt(0)))}
+
+/* regions */
+function buildRegions(){
+  const M=S.meta,used=new Set(S.P.c);
+  S.regions=[{key:'c:DE',label:'Germany'},{key:'w',label:'World'}].concat(M.continents.map(c=>({key:'k:'+c.id,label:c.name})));
+  const cs=[];used.forEach(i=>{const c=M.countries[i];if(c&&c.iso&&c.iso[0]!=='X')cs.push(c)});
+  cs.sort((a,b)=>a.name.localeCompare(b.name));
+  cs.forEach(c=>{if(c.iso!=='DE')S.regions.push({key:'c:'+c.iso,label:c.name})});
+  $('regionList').innerHTML=S.regions.map(r=>'<option value="'+esc(r.label)+'">').join('');
+}
+function regionLabel(){const r=S.regions.find(x=>x.key===S.region);return r?r.label:''}
+function norm(s){return s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase()}
+function regionPred(){
+  const M=S.meta,r=S.region;
+  if(r==='w')return null;
+  if(r.startsWith('c:')){const iso=r.slice(2);return pi=>M.countries[S.P.c[pi]].iso===iso}
+  const k=r.slice(2);return pi=>M.countries[S.P.c[pi]].cont===k;
+}
+/* build the filtered view: indices into the world list, plus ties-aware ranks */
+function buildView(L){
+  const pred=regionPred(),n=L.persons.length;
+  let idx;
+  if(!pred){idx=new Uint32Array(n);for(let i=0;i<n;i++)idx[i]=i}
+  else{const tmp=[];for(let i=0;i<n;i++)if(pred(L.persons[i]))tmp.push(i);idx=Uint32Array.from(tmp)}
+  const rank=new Uint32Array(idx.length);
+  for(let i=0;i<idx.length;i++){rank[i]=(i>0&&L.res[idx[i]]===L.res[idx[i-1]])?rank[i-1]:i+1}
+  return {idx,rank};
+}
+
+/* rendering */
+function esc(s){return s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function personCell(pi){
+  const id=S.P.i[pi];
+  return `<a href="https://www.worldcubeassociation.org/persons/${id}" target="_blank" rel="noopener">${esc(S.P.n[pi])}</a>`;
+}
+function countryCell(pi){const c=S.meta.countries[S.P.c[pi]];return `${flag(c.iso)} ${esc(c.name)}`}
+function evName(){return S.meta.events.find(e=>e.id===S.event).name}
+function typeName(){return S.type==='s'?'single':'average'}
+
+function renderList(){
+  const L=S.sel,V=S.view,q=S.q.trim().toLowerCase();
+  let rows;
+  if(q){rows=[];for(let i=0;i<V.idx.length;i++){if(S.P.n[L.persons[V.idx[i]]].toLowerCase().includes(q))rows.push(i)}}
+  const total=q?rows.length:V.idx.length;
+  const pages=Math.max(1,Math.ceil(total/PAGE));
+  S.page=Math.min(Math.max(0,S.page),pages-1);
+  const start=S.page*PAGE,end=Math.min(total,start+PAGE);
+  let h='';
+  for(let k=start;k<end;k++){
+    const i=q?rows[k]:k,w=V.idx[i],pi=L.persons[w],r=V.rank[i];
+    h+=`<tr${(i===S.hl||(r===1&&S.hl<0))?' class="hl" id="hlrow"':''}><td class="r${r===1?' medal1':''}">${r}</td><td>${personCell(pi)}</td><td class="t">${fmtRes(L.res[w],S.event,S.type)}</td><td class="muted">${countryCell(pi)}</td></tr>`;
+  }
+  if(!total)h='<tr><td colspan="4" class="muted">No one found.</td></tr>';
+  $('rows').innerHTML=h;
+  $('listInfo').textContent=`${evName()} · ${typeName()} · ${regionLabel()} — ${V.idx.length.toLocaleString()} ranked cubers`+(q?` · ${total} match “${S.q}”`:'');
+  $('pageInfo').textContent=total?`${(start+1).toLocaleString()}–${end.toLocaleString()} of ${total.toLocaleString()}`:'';
+  $('prev').disabled=S.page<=0;$('next').disabled=S.page>=pages-1;
+  if(S.scrollTo){S.scrollTo=false;const el=$('hlrow');if(el)try{el.scrollIntoView({block:'center'})}catch(e){}}
+  $('thRes').textContent=typeName()==='single'?'Single':'Average';
+}
+
+function renderRank(){
+  const L=S.sel,V=S.view,out=$('rankOut');
+  const n=parseInt($('rankIn').value,10);
+  if(!(n>=1)){out.innerHTML='<span class="muted">Type a rank, for example 700.</span>';return}
+  if(!V.idx.length){out.innerHTML='<span class="muted">Nobody is ranked here yet.</span>';return}
+  if(n>V.idx.length){out.innerHTML=`<span class="muted">Only ${V.idx.length.toLocaleString()} cubers are ranked for ${esc(evName())} ${typeName()} in ${esc(regionLabel())}.</span>`;return}
+  const w=V.idx[n-1],v=L.res[w],pi=L.persons[w],r=V.rank[n-1];
+  let first=n-1;while(first>0&&V.rank[first-1]===r)first--;
+  let last=n-1;while(last+1<V.idx.length&&V.rank[last+1]===r)last++;
+  const tied=last-first+1;
+  let h=`<div class="note">${esc(evName())} · ${typeName()} · ${esc(regionLabel())}</div>
+  <div class="big">${fmtRes(v,S.event,S.type)}</div>
+  <p>That is the ${typeName()} of <b>${personCell(pi)}</b> (${countryCell(pi)}), who is #${n.toLocaleString()} in this list.</p>`;
+  if(tied>1)h+=`<p class="note">${tied} cubers share this exact result, so they are all ranked #${r.toLocaleString()}.</p>`;
+  const a=Math.max(0,n-3),b=Math.min(V.idx.length,n+2);
+  h+='<table><tbody>';
+  for(let i=a;i<b;i++){const ww=V.idx[i];h+=`<tr${i===n-1?' class="hl"':''}><td class="r">${V.rank[i]}</td><td>${personCell(L.persons[ww])}</td><td class="t">${fmtRes(L.res[ww],S.event,S.type)}</td></tr>`}
+  h+='</tbody></table>';
+  out.innerHTML=h;
+}
+
+function fmtPct(p){return p<10?p.toFixed(1):String(Math.round(p))}
+function renderTime(){
+  const L=S.sel,V=S.view,out=$('timeOut'),fmt=S.meta.events.find(e=>e.id===S.event).fmt;
+  $('timeLbl').textContent=fmt==='number'?(S.type==='a'?'Your average (moves)':'Your result (moves)'):'Your '+typeName()+' (seconds or m:ss.cc)';
+  if(fmt==='multi'){out.innerHTML='<span class="muted">Time lookup is not available for Multi-Blind, because the result is cubes plus time. Use the ranking list instead.</span>';return}
+  const x=parseInput($('timeIn').value,S.event,S.type);
+  if(x===null){out.innerHTML='<span class="muted">Enter a result, for example 12.34 or 1:05.20.</span>';return}
+  let lo=0,hi=V.idx.length;
+  while(lo<hi){const mid=(lo+hi)>>1;if(L.res[V.idx[mid]]<x)lo=mid+1;else hi=mid}
+  const rank=lo<V.idx.length?V.rank[lo]:null;
+  const betterCount=lo,total=V.idx.length;
+  const exact=lo<total&&L.res[V.idx[lo]]===x;
+  let h=`<div class="note">${esc(evName())} · ${typeName()} · ${esc(regionLabel())}</div>`;
+  const myRank=lo+1;
+  h+=`<div class="big">#${myRank.toLocaleString()}</div><p>A ${typeName()} of <b>${fmtRes(x,S.event,S.type)}</b> would be ranked <b>#${myRank.toLocaleString()}</b> of ${(total+1).toLocaleString()} in ${esc(regionLabel())} — ${betterCount.toLocaleString()} cuber${betterCount===1?' is':'s are'} faster.</p>`;
+  if(total>0){h+=`<p><b>Top ${fmtPct(myRank/(total+1)*100)}%</b> of the cubers in ${esc(regionLabel())}.</p>`}
+  if(exact)h+=`<p class="note">Someone already has exactly this result, so you would share their rank.</p>`;
+  out.innerHTML=h;
+}
+
+async function renderId(){
+  const out=$('idOut'),id=$('wcaIn').value.trim().toUpperCase();
+  if(!id){out.innerHTML='<span class="muted">Enter a WCA ID (it is on every WCA profile). Their single and average for the chosen event are placed among the cubers of '+esc(regionLabel())+'.</span>';return}
+  if(!S.idMap)S.idMap=new Map(S.P.i.map((x,k)=>[x,k]));
+  const pi=S.idMap.get(id);
+  if(pi===undefined){out.innerHTML='<span class="muted">No ranked cuber with that WCA ID.</span>';return}
+  const tok=++S.idTok,ev=S.event,pred=regionPred(),inReg=pred?pred(pi):true;
+  let h=`<div class="note">${esc(evName())} · compared with ${esc(regionLabel())}</div><p><b>${personCell(pi)}</b> (${countryCell(pi)})</p><table><tbody>`;
+  for(const t of ['s','a']){
+    const L=await loadList(ev,t);
+    if(tok!==S.idTok)return;
+    const label=t==='s'?'Single':'Average';
+    let pos=-1;for(let k=0;k<L.persons.length;k++)if(L.persons[k]===pi){pos=k;break}
+    if(pos<0){h+=`<tr><td>${label}</td><td colspan="2" class="muted">no ${label.toLowerCase()} yet</td></tr>`;continue}
+    const x=L.res[pos],V=buildView(L);
+    let lo=0,hi=V.idx.length;while(lo<hi){const mid=(lo+hi)>>1;if(L.res[V.idx[mid]]<x)lo=mid+1;else hi=mid}
+    const others=V.idx.length-(inReg?1:0),total=others+1;
+    const pct=others>0?`<br><span class="note">Top ${fmtPct((lo+1)/total*100)}%</span>`:'';
+    h+=`<tr><td>${label}</td><td class="t">${fmtRes(x,ev,t)}</td><td><b>#${(lo+1).toLocaleString()}</b> of ${total.toLocaleString()}${pct}</td></tr>`;
+  }
+  h+='</tbody></table>';
+  h+=inReg?'<p class="note">This cuber is already in the selected region, so these are their real ranks there.</p>':'<p class="note">Their results placed among the cubers of '+esc(regionLabel())+', as if they competed for it. They are not counted in the list themselves.</p>';
+  out.innerHTML=h;
+}
+async function refresh(){
+  $('status').hidden=false;$('app').hidden=true;
+  $('status').innerHTML='Loading '+esc(evName())+'… <div class="bar"><i id="barfill" style="width:60%"></i></div>';
+  const ev=S.event,t=S.type;
+  const L=await loadList(ev,t);
+  if(ev!==S.event||t!==S.type)return;
+  S.sel=L;S.view=buildView(L);
+  $('status').hidden=true;$('app').hidden=false;
+  renderList();renderRank();renderTime();renderId();
+}
+function pushHash(){
+  const r=S.region==='w'?'world':S.region.startsWith('c:')?S.region.slice(2):'k-'+S.region.slice(2).replace(/[^A-Za-z]/g,'');
+  try{history.replaceState(null,'','#'+r+'-'+S.event+'-'+S.type)}catch(e){}
+}
+function readHash(){
+  const m=location.hash.slice(1).match(/^([A-Za-z-]+)-([0-9a-z]+)-([sa])$/);
+  if(!m)return;
+  const [,r,e,t]=m;
+  if(S.meta.events.some(x=>x.id===e)){S.event=e;S.type=t}
+  if(r==='world')S.region='w';
+  else if(r.startsWith('k-')){const k=S.meta.continents.find(c=>c.id.replace(/[^A-Za-z]/g,'')===r.slice(2));if(k)S.region='k:'+k.id}
+  else if(/^[A-Z]{2}$/.test(r))S.region='c:'+r;
+}
+function syncControls(){
+  $('regionIn').value=regionLabel();$('event').value=S.event;
+  $('tS').setAttribute('aria-pressed',S.type==='s');$('tA').setAttribute('aria-pressed',S.type==='a');
+}
+function onChange(){S.page=0;S.hl=-1;pushHash();syncControls();refresh()}
+function tab(name){
+  const m={list:['tabList','viewList'],rank:['tabRank','viewRank'],time:['tabTime','viewTime']};
+  for(const k in m){$(m[k][0]).setAttribute('aria-selected',k===name);$(m[k][1]).hidden=k!==name}
+}
+
+async function init(){
+  try{
+    $('barfill').style.width='10%';
+    S.meta=await getJSON('meta.json');
+    $('expDate').textContent=S.meta.exported.replace(/ UTC$/,'');
+    $('barfill').style.width='25%';
+    S.P=await loadPersons();
+    $('barfill').style.width='70%';
+    $('event').innerHTML=S.meta.events.map(e=>`<option value="${e.id}">${e.name}</option>`).join('');
+    buildRegions();readHash();syncControls();
+    $('ctl').hidden=false;
+    const ri=$('regionIn');
+    ri.onfocus=()=>{try{ri.select()}catch(e){}};
+    ri.oninput=()=>{const v=norm(ri.value),m=S.regions.find(r=>norm(r.label)===v);if(m&&m.key!==S.region){S.region=m.key;onChange();}};
+    ri.onchange=()=>{const v=norm(ri.value),m=S.regions.find(r=>norm(r.label)===v);if(!m)ri.value=regionLabel()};
+    ri.onkeydown=e=>{if(e.key==='Enter')ri.blur()};
+    $('event').onchange=e=>{S.event=e.target.value;onChange()};
+    $('tS').onclick=()=>{S.type='s';onChange()};
+    $('tA').onclick=()=>{S.type='a';onChange()};
+    $('prev').onclick=()=>{S.page--;renderList()};
+    $('next').onclick=()=>{S.page++;renderList()};
+    let qt;$('q').oninput=e=>{clearTimeout(qt);qt=setTimeout(()=>{S.q=e.target.value;S.page=0;renderList()},150)};
+    function jump(){
+      const n=parseInt($('gotoRank').value,10);if(!(n>=1)||!S.view||!S.view.idx.length)return;
+      S.q='';$('q').value='';
+      const V=S.view;let lo=0,hi=V.rank.length;while(lo<hi){const mid=(lo+hi)>>1;if(V.rank[mid]<n)lo=mid+1;else hi=mid}
+      lo=Math.min(lo,V.idx.length-1);
+      S.hl=lo;S.page=Math.floor(lo/PAGE);S.scrollTo=true;renderList();
+    }
+    let jt;$('gotoRank').oninput=()=>{clearTimeout(jt);jt=setTimeout(jump,500)};
+    $('gotoRank').onkeydown=e=>{if(e.key==='Enter'){clearTimeout(jt);jump()}};
+    $('gotoBtn').onclick=jump;
+    $('rankGo').onclick=renderRank;$('rankIn').oninput=renderRank;
+    $('timeGo').onclick=renderTime;$('timeIn').oninput=renderTime;
+    $('idGo').onclick=renderId;let it;$('wcaIn').oninput=()=>{clearTimeout(it);it=setTimeout(renderId,250)};$('wcaIn').onkeydown=e=>{if(e.key==='Enter')renderId()};
+    $('tabList').onclick=()=>tab('list');$('tabRank').onclick=()=>tab('rank');$('tabTime').onclick=()=>tab('time');
+    window.addEventListener('hashchange',()=>{readHash();syncControls();S.page=0;refresh()});
+    await refresh();
+  }catch(err){
+    $('status').innerHTML='Could not load the rankings data. '+esc(String(err.message||err));
+  }
+}
+init();
+})();
+</script>
+</body>
+</html>

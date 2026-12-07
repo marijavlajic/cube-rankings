@@ -1,0 +1,55 @@
+name: Update rankings and deploy
+
+on:
+  schedule:
+    - cron: '23 5 * * *'     # every day at 05:23 UTC
+  workflow_dispatch:          # lets you run it by hand from the Actions tab
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Find the latest WCA export
+        id: info
+        run: |
+          curl -fsSL https://www.worldcubeassociation.org/api/v0/export/public -o export-info.json
+          echo "url=$(jq -r .tsv_url export-info.json)" >> "$GITHUB_OUTPUT"
+          echo "date=$(jq -r .export_date export-info.json)" >> "$GITHUB_OUTPUT"
+
+      - name: Download and unpack the export
+        run: |
+          curl -fsSL "${{ steps.info.outputs.url }}" -o export.zip
+          mkdir export
+          unzip -q export.zip -d export
+
+      - name: Build the data files
+        run: |
+          python3 build.py export dist "${{ steps.info.outputs.date }}"
+          cp index.html dist/
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
