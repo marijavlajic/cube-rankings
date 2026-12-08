@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>New competitions</title>
+<style>
+:root{--bg:#f6f7fb;--card:#fff;--ink:#16181d;--mute:#5b6270;--line:#e3e6ee;--acc:#2a5bd7;--accsoft:#e6edff;--ok:#1a7f4b}
+@media(prefers-color-scheme:dark){:root{--bg:#12141a;--card:#1b1e27;--ink:#eceef3;--mute:#9aa2b2;--line:#2b303c;--acc:#7da2ff;--accsoft:#232b44;--ok:#4cc38a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{padding:22px 16px 8px;max-width:960px;margin:0 auto}
+h1{margin:0;font-size:1.6rem;letter-spacing:-.01em}
+.sub{color:var(--mute);margin:4px 0 0}
+main{max-width:960px;margin:0 auto;padding:8px 16px 40px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:12px 0}
+.controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+label{display:block;font-size:.8rem;color:var(--mute);margin-bottom:4px;font-weight:600}
+select{width:100%;font:inherit;padding:10px 40px 10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);height:44px;-webkit-appearance:none;appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--mute) 50%),linear-gradient(135deg,var(--mute) 50%,transparent 50%);background-position:calc(100% - 20px) 55%,calc(100% - 14px) 55%;background-size:6px 6px,6px 6px;background-repeat:no-repeat}
+select:focus,button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.seg{display:flex;height:44px;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{flex:1;font:inherit;padding:0 10px;border:0;background:var(--bg);color:var(--ink);cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--acc);color:#fff;font-weight:600}
+.comp{padding:12px 0;border-bottom:1px solid var(--line)}
+.comp:last-child{border-bottom:0}
+.comp h2{margin:0;font-size:1.05rem}
+.meta{color:var(--mute);font-size:.9rem;margin-top:2px}
+.badge{display:inline-block;font-size:.72rem;font-weight:700;padding:1px 8px;border-radius:999px;background:var(--accsoft);color:var(--acc);margin-left:8px;vertical-align:middle}
+.badge.can{background:#fde8e8;color:#b42318}
+a{color:var(--acc);text-decoration:none}a:hover{text-decoration:underline}
+.more{font:inherit;padding:10px 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;min-height:44px;margin-top:12px}
+#status{padding:30px;text-align:center;color:var(--mute)}
+footer{max-width:960px;margin:0 auto;padding:0 16px 40px;color:var(--mute);font-size:.82rem}
+</style>
+</head>
+<body>
+<header>
+  <h1>New competitions</h1>
+  <p class="sub">Upcoming WCA competitions, by region, newest announcements first.</p>
+</header>
+<main>
+  <div class="card controls">
+    <div><label for="region">Region</label><select id="region"></select></div>
+    <div><label>Sort by</label>
+      <div class="seg"><button id="sNew" aria-pressed="true">Recently announced</button><button id="sDate" aria-pressed="false">Date of competition</button></div></div>
+  </div>
+  <div class="card"><div id="status">Loading…</div><div id="list"></div><button class="more" id="more" hidden>Show more</button></div>
+</main>
+<footer>
+  <p>Competition information comes from the World Cube Association website (worldcubeassociation.org) and was last fetched <span id="fetched">–</span>. This page is unofficial and not affiliated with the WCA.</p>
+</footer>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function flag(iso){if(!/^[A-Z]{2}$/.test(iso)||iso[0]==='X')return '';return String.fromCodePoint(...[...iso].map(c=>0x1F1A5+c.charCodeAt(0)))}
+const getJSON=async u=>{const r=await fetch(u);if(!r.ok)throw new Error(u+' '+r.status);return r.json()};
+const S={all:[],meta:null,region:'c:DE',sort:'new',shown:25,byIso:{}};
+const PAGE=25;
+const fmtD=(s,o)=>new Date(s).toLocaleDateString('en-GB',o||{day:'numeric',month:'short',year:'numeric'});
+function dateRange(a,b){
+  const x=new Date(a+'T12:00:00Z'),y=new Date(b+'T12:00:00Z');
+  const o={timeZone:'UTC'};
+  if(a===b)return x.toLocaleDateString('en-GB',{...o,day:'numeric',month:'short',year:'numeric'});
+  if(x.getUTCMonth()===y.getUTCMonth()&&x.getUTCFullYear()===y.getUTCFullYear())
+    return x.getUTCDate()+'–'+y.toLocaleDateString('en-GB',{...o,day:'numeric',month:'short',year:'numeric'});
+  return x.toLocaleDateString('en-GB',{...o,day:'numeric',month:'short'})+' – '+y.toLocaleDateString('en-GB',{...o,day:'numeric',month:'short',year:'numeric'});
+}
+function ago(iso){
+  const d=Math.floor((Date.now()-new Date(iso))/864e5);
+  return d<=0?'today':d===1?'yesterday':d+' days ago';
+}
+function regTxt(c){
+  if(!c.registration_open)return '';
+  const now=Date.now(),o=new Date(c.registration_open),cl=c.registration_close&&new Date(c.registration_close);
+  if(now<o)return 'Registration opens '+fmtD(c.registration_open);
+  if(cl&&now>cl)return 'Registration closed';
+  return 'Registration open'+(cl?' until '+fmtD(c.registration_close):'');
+}
+function inRegion(c){
+  const r=S.region;if(r==='w')return true;
+  if(r.startsWith('c:'))return c.country_iso2===r.slice(2);
+  const k=S.byIso[c.country_iso2];return !!k&&k.cont===r.slice(2);
+}
+function render(){
+  let a=S.all.filter(inRegion);
+  a.sort(S.sort==='new'?(x,y)=>(y.announced_at||'').localeCompare(x.announced_at||''):(x,y)=>x.start_date.localeCompare(y.start_date));
+  $('status').textContent=a.length?a.length.toLocaleString('en-GB')+' upcoming competition'+(a.length===1?'':'s'):'No upcoming competitions found for this region.';
+  $('list').innerHTML=a.slice(0,S.shown).map(c=>{
+    const ct=S.byIso[c.country_iso2],isNew=c.announced_at&&(Date.now()-new Date(c.announced_at))<7*864e5;
+    return `<div class="comp"><h2><a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.name)}</a>${c.cancelled_at?'<span class="badge can">Cancelled</span>':isNew?'<span class="badge">New</span>':''}</h2>
+<div class="meta">${dateRange(c.start_date,c.end_date)} · ${flag(c.country_iso2)} ${esc(c.city||'')}${ct?', '+esc(ct.name):''}</div>
+<div class="meta">${c.announced_at?'Announced '+fmtD(c.announced_at)+' ('+ago(c.announced_at)+')':''}${regTxt(c)?' · '+regTxt(c):''}${c.competitor_limit?' · limit '+c.competitor_limit:''}</div></div>`}).join('');
+  $('more').hidden=a.length<=S.shown;
+}
+function setSort(s){S.sort=s;S.shown=PAGE;$('sNew').setAttribute('aria-pressed',s==='new');$('sDate').setAttribute('aria-pressed',s==='date');render()}
+(async()=>{
+  try{
+    const [meta,data]=await Promise.all([getJSON('../meta.json'),getJSON('competitions.json')]);
+    S.meta=meta;S.all=data.competitions.filter(c=>c.start_date);
+    meta.countries.forEach(c=>{if(c.iso)S.byIso[c.iso]=c});
+    $('fetched').textContent=fmtD(data.fetched);
+    const used=new Set(S.all.map(c=>c.country_iso2)),cs=[...used].map(i=>S.byIso[i]).filter(Boolean).sort((a,b)=>a.name.localeCompare(b.name));
+    const opt=(v,l)=>`<option value="${v}">${esc(l)}</option>`;
+    $('region').innerHTML=opt('c:DE','Germany')+opt('w','World')+
+      '<optgroup label="Continents">'+meta.continents.map(k=>opt('k:'+k.id,k.name)).join('')+'</optgroup>'+
+      '<optgroup label="Countries">'+cs.filter(c=>c.iso!=='DE').map(c=>opt('c:'+c.iso,c.name)).join('')+'</optgroup>';
+    $('region').value=S.region;
+    $('region').onchange=e=>{S.region=e.target.value;S.shown=PAGE;render()};
+    $('sNew').onclick=()=>setSort('new');$('sDate').onclick=()=>setSort('date');
+    $('more').onclick=()=>{S.shown+=PAGE;render()};
+    render();
+  }catch(e){$('status').textContent='Could not load the competition list ('+e.message+').'}
+})();
+</script>
+</body>
+</html>

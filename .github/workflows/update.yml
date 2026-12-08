@@ -40,6 +40,14 @@ jobs:
           python3 build.py export dist "${{ steps.info.outputs.date }}"
           cp index.html dist/
 
+      - name: Build the competitions page (optional)
+        continue-on-error: true
+        run: |
+          python3 fetch_competitions.py competitions.json
+          mkdir -p dist/new-competitions
+          cp competitions.html dist/new-competitions/index.html
+          cp competitions.json dist/new-competitions/competitions.json
+
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
