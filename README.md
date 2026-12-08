@@ -1,21 +1,23 @@
 # Cube Rankings Explorer
 
-Rankings by country, continent or world for every current WCA event: ranking lists, "what is rank N?",
-and "where would this time / this WCA ID rank in region X?".
+Speedcubing rankings by country, continent or world, built from the official WCA results export.
 
-This information is based on competition results owned and maintained by the World Cube Association,
-published at https://worldcubeassociation.org/results.
+https://marijavlajic.github.io/cube-rankings/
+
+## What you can do
+
+- Look at the rankings (single and average) for any event in any country, continent, or the whole world
+- See the times for a given rank, e.g. what time corresponds to the 700th position in 2x2 in Germany
+- Enter a time or a WCA ID and see where it would rank in a region/country of your choice
 
 ## How it works
 
-* `index.html` is the whole page. It loads small data files (`meta.json`, `persons.json`, `r_<event>_<s|a>.json`).
-* `build.py` turns the official WCA TSV export into those data files (standard library only).
-  It stops with an error if the export format changed, looks incomplete, or if its recomputed ranks
-  disagree with the ones in the export, so a bad update never goes live.
-* `.github/workflows/update.yml` runs every day: it downloads the newest export, runs `build.py`
-  and deploys the result to GitHub Pages. The data files are built fresh each time and are not
-  stored in the repository.
-
+* `index.html` is the page itself.
+* `build.py` converts the official WCA TSV export into json files the html page loads.
+* `.github/workflows/update.yml` is a GitHub Action that runs every day. It downloads the latest export, runs `build.py`
+  and deploys the result to GitHub Pages. If the export looks wrong (new format, missing data, mismatched ranks),
+  it does not update the data files and the old version remains online.
+  
 ## Run it locally
 
     curl -L https://www.worldcubeassociation.org/export/results/v2/tsv -o export.zip
@@ -23,3 +25,10 @@ published at https://worldcubeassociation.org/results.
     python3 build.py export dist
     cp index.html dist/ && cd dist && python3 -m http.server 8000
     # open http://localhost:8000
+
+## Data
+
+This information is based on competition results owned and maintained
+by the World Cube Association, published at
+https://worldcubeassociation.org/results. The date of the data export is
+shown at the bottom of the page.
