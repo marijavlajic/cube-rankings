@@ -86,8 +86,9 @@ meta = {'exported': export_date,
         'countries': [{'iso': c['iso2'], 'name': c['name'], 'cont': c['continent_id']} for c in countries],
         'continents': [{'id': k, 'name': v} for k, v in conts.items() if k != '_Multiple Continents']}
 
-bad = 0
+bad, dropped, examples, bad_by_list = 0, 0, [], {}
 for (e, t), rows in lists.items():
+    dropped += sum(1 for x in rows if x[1] not in pix)   # ranked in the export but missing from persons.tsv
     rows = [x for x in rows if x[1] in pix]
     rows.sort(key=lambda x: (x[0], pix[x[1]]))
     pos = 0                          # self-check: recomputed world ranks must equal the export's
@@ -96,6 +97,9 @@ for (e, t), rows in lists.items():
             pos = i + 1
         if pos != x[2]:
             bad += 1
+            bad_by_list[(e, t)] = bad_by_list.get((e, t), 0) + 1
+            if len(examples) < 6:
+                examples.append((e, t, x[1], x[0], x[2], pos))
     b = bytearray()
     varint(len(rows), b)
     for x in rows: varint(pix[x[1]], b)
@@ -106,6 +110,11 @@ for (e, t), rows in lists.items():
     with open(os.path.join(OUT, 'r_%s_%s.json' % (e, t)), 'w') as f:
         json.dump({'b': blob(b)}, f)
 if bad:
+    print('Ranked rows whose person is missing from persons.tsv: %d' % dropped)
+    print('Lists with differences: %d of %d' % (len(bad_by_list), len(lists)))
+    print('Examples (event, type, person, best, export rank, recomputed rank):')
+    for ex in examples:
+        print('  ', ex)
     raise SystemExit('%d world ranks differ from the export: refusing to publish' % bad)
 with open(os.path.join(OUT, 'meta.json'), 'w') as f:
     json.dump(meta, f, ensure_ascii=False, separators=(',', ':'))
