@@ -36,6 +36,10 @@ th{font-size:.78rem;color:var(--mute);text-transform:uppercase;letter-spacing:.0
 td.r{width:64px;font-variant-numeric:tabular-nums;font-weight:700}
 td.t{font-variant-numeric:tabular-nums;font-weight:700;white-space:nowrap}
 tr.hl td{background:var(--accsoft)}
+.lt{table-layout:fixed}
+.lt th:nth-child(1){width:64px}.lt th:nth-child(3){width:175px}.lt th:nth-child(4){width:200px}
+.lt td{overflow-wrap:anywhere}.lt td:nth-child(4){white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:560px){.lt th:nth-child(1){width:48px}.lt th:nth-child(3){width:150px}}
 a{color:var(--acc);text-decoration:none}a:hover{text-decoration:underline}
 .pager{display:flex;gap:8px;align-items:center;justify-content:space-between;margin-top:12px;flex-wrap:wrap}
 .pager button,.go{font:inherit;padding:10px 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;min-height:44px}
@@ -50,6 +54,8 @@ a{color:var(--acc);text-decoration:none}a:hover{text-decoration:underline}
 #status{padding:30px;text-align:center;color:var(--mute)}
 .bar{height:6px;border-radius:3px;background:var(--line);overflow:hidden;max-width:320px;margin:10px auto 0}
 .bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
+.q{margin-top:6px}.q th,.q td{padding:6px 8px;font-size:.85rem;white-space:nowrap}.qwrap{overflow-x:auto}
+.qok{color:var(--ok);font-weight:700}.qno{font-variant-numeric:tabular-nums}
 footer{max-width:960px;margin:0 auto;padding:0 16px 40px;color:var(--mute);font-size:.82rem}
 @media(max-width:560px){th:nth-child(4),td:nth-child(4){display:none}}
 .combo{position:relative}
@@ -96,7 +102,7 @@ footer{max-width:960px;margin:0 auto;padding:0 16px 40px;color:var(--mute);font-
         <div><label for="gotoRank">Jump to rank</label><div style="display:flex;gap:8px"><input id="gotoRank" type="number" min="1" inputmode="numeric" placeholder="e.g. 700"><button class="go" id="gotoBtn">Go</button></div></div>
       </div>
       <div id="listInfo" class="note"></div>
-      <table><thead><tr><th>#</th><th>Name</th><th id="thRes">Result</th><th>Country</th></tr></thead><tbody id="rows"></tbody></table>
+      <table class="lt"><thead><tr><th>#</th><th>Name</th><th id="thRes">Result</th><th>Country</th></tr></thead><tbody id="rows"></tbody></table>
       <div class="pager"><button id="prev">← Previous</button><span id="pageInfo" class="note"></span><button id="next">Next →</button></div>
     </section>
 
@@ -133,7 +139,7 @@ footer{max-width:960px;margin:0 auto;padding:0 16px 40px;color:var(--mute);font-
 (function(){
 "use strict";
 const $=id=>document.getElementById(id);
-const S={idTok:0,hl:-1,meta:null,P:null,type:'s',event:'333',region:'c:DE',list:null,view:null,sel:null,page:0,q:'',cache:{},listCache:{}};
+const S={idTok:0,qTok:0,hl:-1,meta:null,P:null,type:'s',event:'333',region:'c:DE',list:null,view:null,sel:null,page:0,q:'',cache:{},listCache:{}};
 const PAGE=50;
 
 function b64(s){const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u}
@@ -179,6 +185,67 @@ function fmtRes(v,ev,t){
   const DD=Math.floor(v/1e7),T=Math.floor(v/100)%100000,MM=v%100;
   const solved=(99-DD)+MM,att=solved+MM;
   return solved+'/'+att+' in '+fmtSecs(T);
+}
+/* Qualification standards. Worlds 2027: wcaworlds27.com/qualification (checked 15 Dec 2026).
+   Euro 2026: the competition's WCA page (checked 15 Dec 2026). Values are centiseconds (FMC average: moves x 100). */
+const QSTD=[
+  {k:'w1',name:'Worlds 2027 (Uppsala), phase 1',short:'Worlds P1',strict:true},
+  {k:'w2',name:'Worlds 2027 (Uppsala), phase 2',short:'Worlds P2',strict:true},
+  {k:'e1',name:'Euro 2026 (Arnhem), phase 1',short:'Euro P1',strict:false},
+  {k:'e2',name:'Euro 2026 (Arnhem), phase 2',short:'Euro P2',strict:false}];
+const qa=cs=>({t:'a',cs}),qs=cs=>({t:'s',cs}),qp=pts=>({t:'s',pts}),qx=txt=>({txt}),qany={t:'s',cs:Infinity};
+const QUAL={
+ w1:{'333':qa(700),'222':qa(145),'444':qa(2650),'555':qa(4900),'666':qa(9300),'777':qa(14100),'333bf':qs(2150),'333fm':qa(2300),'333oh':qa(1100),clock:qa(380),minx:qa(3950),pyram:qa(210),skewb:qa(270),sq1:qa(840),'444bf':qs(12700),'555bf':qs(35000),'333mbf':qp(31)},
+ w2:{'333':qa(900),'222':qa(235),'444':qa(3250),'555':qa(5600),'666':qa(9650),'777':qa(14650),'333bf':qs(2650),'333fm':qa(2500),'333oh':qa(1325),clock:qa(600),minx:qa(4800),pyram:qa(350),skewb:qa(415),sq1:qa(1100),'444bf':qs(15000),'555bf':qs(42000),'333mbf':qp(27)},
+ e1:{'333':qa(720),'222':qa(170),'444':qa(3000),'555':qa(5300),'666':qa(10100),'777':qa(15500),'333bf':qs(2400),'333fm':qx('22 moves (format not stated)'),'333oh':qa(1270),clock:qa(410),minx:qa(4100),pyram:qa(230),skewb:qa(285),sq1:qa(900),'444bf':qs(10000),'555bf':qs(24000),'333mbf':qp(39)},
+ e2:{'333':qany,'222':qany,'444':qa(5500),'555':qa(8500),'666':qa(13000),'777':qa(21000),'333bf':qs(9000),'333fm':qx('Top 50 (mean)'),'333oh':qa(2500),clock:qa(1000),minx:qa(7500),pyram:qa(1500),skewb:qa(1500),sq1:qa(2000),'444bf':qx('Top 25 (single)'),'555bf':qx('Top 25 (single)'),'333mbf':qx('Top 25 (single)')}
+};
+function qDiff(d,ev){return ev==='333fm'?(Math.abs(d)/100).toFixed(2):fmtTime(Math.abs(d))}
+function qCut(q,std,ev){
+  if(!q)return '–';
+  if(q.txt)return q.txt;
+  const kind=q.t==='s'?'single':'average';
+  if(q.pts!==undefined)return '> '+q.pts+' points (single)';
+  if(q.cs===Infinity)return 'any single';
+  const num=ev==='333fm'?(q.cs/100).toFixed(2)+' moves':fmtTime(q.cs);
+  return (std.strict?'< ':'≤ ')+num+' ('+kind+')';
+}
+/* vals = {s:<single>, a:<average>} in stored units; a missing key means "not known" */
+function qEval(q,std,ev,vals,only){
+  if(!q)return {c:'',txt:'–'};
+  if(q.txt)return {c:'',txt:'see competition page'};
+  const v=vals[q.t];
+  if(v===undefined)return {c:'',txt:only&&only!==q.t?'needs '+(q.t==='s'?'a single':'an average'):'no result'};
+  if(q.pts!==undefined){
+    const pts=99-Math.floor(v/1e7);
+    return pts>q.pts?{c:'qok',txt:'✓ '+pts+' points'}:{c:'qno',txt:(q.pts+1-pts)+' more point'+(q.pts+1-pts===1?'':'s')+' needed'};
+  }
+  if(q.cs===Infinity)return {c:'qok',txt:'✓'};
+  const d=v-q.cs,ok=std.strict?d<0:d<=0;
+  if(ok)return {c:'qok',txt:'✓ '+(d===0?'equal':'−'+qDiff(d,ev))};
+  return {c:'qno',txt:d===0?'equal (must be faster)':'+'+qDiff(d,ev)};
+}
+const QNOTE='Worlds: must be strictly better, set before 23 May 2027 (source: wcaworlds27.com/qualification). Euro 2026 is over; its times come from the competition page and are treated as "at or better". Check the official pages before relying on them.';
+function qBlock(ev,vals,only){
+  if(!QSTD.some(s=>QUAL[s.k][ev]))return '<p class="note">No qualifying times listed for this event.</p>';
+  let h='<h3 style="margin:18px 0 4px;font-size:1rem">Qualifying times</h3><div class="qwrap"><table class="q"><thead><tr><th>Competition</th><th>Cutoff</th><th>You</th></tr></thead><tbody>';
+  for(const s of QSTD){const q=QUAL[s.k][ev],r=qEval(q,s,ev,vals,only);
+    h+=`<tr><td>${esc(s.name)}</td><td>${esc(qCut(q,s,ev))}</td><td class="${r.c}">${esc(r.txt)}</td></tr>`}
+  return h+'</tbody></table></div><p class="note">'+esc(QNOTE)+'</p>';
+}
+async function qAll(pi){
+  const tok=++S.qTok,out={set innerHTML(v){const el=$('qAllOut');if(el)el.innerHTML=v}};
+  const evs=S.meta.events.filter(e=>QSTD.some(s=>QUAL[s.k][e.id]));
+  let rows='';
+  for(let n=0;n<evs.length;n++){
+    const e=evs[n];out.innerHTML='Loading '+(n+1)+' of '+evs.length+'…';
+    const need=new Set();QSTD.forEach(s=>{const q=QUAL[s.k][e.id];if(q&&!q.txt)need.add(q.t)});
+    const vals={};
+    for(const t of need){const L=await loadList(e.id,t);if(tok!==S.qTok)return;const pos=L.persons.indexOf(pi);if(pos>=0)vals[t]=L.res[pos]}
+    const own=['s','a'].filter(t=>vals[t]!==undefined).map(t=>(t==='s'?'S ':'A ')+fmtRes(vals[t],e.id,t)).join(' · ');
+    rows+=`<tr><td>${esc(e.name)}${own?'<br><span class="note">'+esc(own)+'</span>':''}</td>`+QSTD.map(s=>{const r=qEval(QUAL[s.k][e.id],s,e.id,vals);return `<td class="${r.c}">${esc(r.txt)}</td>`}).join('')+'</tr>';
+  }
+  out.innerHTML='<div class="qwrap"><table class="q"><thead><tr><th>Event</th>'+QSTD.map(s=>`<th>${esc(s.short)}</th>`).join('')+'</tr></thead><tbody>'+rows+'</tbody></table></div><p class="note">'+esc(QNOTE)+' "+" means slower than the cutoff by that much; "−" means faster.</p>';
 }
 function parseInput(str,ev,t){
   const f=S.meta.events.find(e=>e.id===ev).fmt;
@@ -301,16 +368,19 @@ function renderTime(){
   h+=`<div class="big">#${myRank.toLocaleString()}</div><p>A ${typeName()} of <b>${fmtRes(x,S.event,S.type)}</b> would be ranked <b>#${myRank.toLocaleString()}</b> of ${(total+1).toLocaleString()} in ${esc(regionLabel())} — ${betterCount.toLocaleString()} cuber${betterCount===1?' is':'s are'} faster.</p>`;
   if(total>0){h+=`<p><b>Top ${fmtPct(myRank/(total+1)*100)}%</b> of the cubers in ${esc(regionLabel())}.</p>`}
   if(exact)h+=`<p class="note">Someone already has exactly this result, so you would share their rank.</p>`;
+  h+=qBlock(S.event,{[S.type]:x},S.type);
   out.innerHTML=h;
 }
 
 async function renderId(){
+  S.qTok++;
   const out=$('idOut'),id=$('wcaIn').value.trim().toUpperCase();
   if(!id){out.innerHTML='<span class="muted">Enter a WCA ID (it is on every WCA profile). Their single and average for the chosen event are placed among the cubers of '+esc(regionLabel())+'.</span>';return}
   if(!S.idMap)S.idMap=new Map(S.P.i.map((x,k)=>[x,k]));
   const pi=S.idMap.get(id);
   if(pi===undefined){out.innerHTML='<span class="muted">No ranked cuber with that WCA ID.</span>';return}
   const tok=++S.idTok,ev=S.event,pred=regionPred(),inReg=pred?pred(pi):true;
+  const qv={};
   let h=`<div class="note">${esc(evName())} · compared with ${esc(regionLabel())}</div><p><b>${personCell(pi)}</b> (${countryCell(pi)})</p><table><tbody>`;
   for(const t of ['s','a']){
     const L=await loadList(ev,t);
@@ -318,7 +388,7 @@ async function renderId(){
     const label=t==='s'?'Single':'Average';
     let pos=-1;for(let k=0;k<L.persons.length;k++)if(L.persons[k]===pi){pos=k;break}
     if(pos<0){h+=`<tr><td>${label}</td><td colspan="2" class="muted">no ${label.toLowerCase()} yet</td></tr>`;continue}
-    const x=L.res[pos],V=buildView(L);
+    const x=L.res[pos],V=buildView(L);qv[t]=x;
     let lo=0,hi=V.idx.length;while(lo<hi){const mid=(lo+hi)>>1;if(L.res[V.idx[mid]]<x)lo=mid+1;else hi=mid}
     const others=V.idx.length-(inReg?1:0),total=others+1;
     const pct=others>0?`<br><span class="note">Top ${fmtPct((lo+1)/total*100)}%</span>`:'';
@@ -326,7 +396,10 @@ async function renderId(){
   }
   h+='</tbody></table>';
   h+=inReg?'<p class="note">This cuber is already in the selected region, so these are their real ranks there.</p>':'<p class="note">Their results placed among the cubers of '+esc(regionLabel())+', as if they competed for it. They are not counted in the list themselves.</p>';
+  h+=qBlock(ev,qv);
+  h+='<p style="margin-top:14px"><button class="go" id="qAllBtn">Qualifying times for all events</button></p><div id="qAllOut" style="margin-top:8px"></div>';
   out.innerHTML=h;
+  $('qAllBtn').onclick=()=>{$('qAllBtn').disabled=true;qAll(pi)};
 }
 async function refresh(){
   $('status').hidden=false;$('app').hidden=true;
