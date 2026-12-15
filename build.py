@@ -62,6 +62,18 @@ for typ, suffix in (('s', 'ranks_single.tsv'), ('a', 'ranks_average.tsv')):
             lists.setdefault((e, typ), []).append((int(r['best']), r['person_id'], int(r['world_rank'])))
             used.add(r['person_id'])
 
+# Ranked cubers that persons.tsv does not list (the 15 Dec 2026 export had a few): keep them in the
+# lists under their WCA ID, so every rank still matches the WCA's. Too many means a broken file.
+missing = sorted(p for p in used if p not in persons)
+if missing:
+    print('Warning: %d ranked cubers are not in persons.tsv, listing them by WCA ID: %s' % (len(missing), ', '.join(missing[:30])))
+    if len(missing) > 1000:
+        raise SystemExit('%d ranked cubers are missing from persons.tsv: the export looks inconsistent' % len(missing))
+    countries.append({'id': '__unknown', 'name': 'Unknown', 'iso2': 'XX', 'continent_id': '_Unknown'})
+    cidx['__unknown'] = len(countries) - 1
+    for p in missing:
+        persons[p] = (p, '__unknown')
+
 pids = sorted(p for p in used if p in persons)
 pix = {p: i for i, p in enumerate(pids)}
 if len(pids) < 100000:
